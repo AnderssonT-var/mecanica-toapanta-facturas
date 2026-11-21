@@ -14,6 +14,9 @@ const PAR_AREAS = ['SRI' => 'SRI y comprobantes', 'NUMERACION' => 'Numeración',
 // Historial: lo que ya se aplicó y lo que viene en esta versión. Cada despliegue agrega solo los códigos nuevos.
 function par_semilla(): array {
   return [
+    ['ME-017', 'MEJORA', 'PORTAL', 'MEDIO', '', '1.28.0', 'APLICADO', '2026-11-21', 'Autollenar la razón social por RUC al registrar un cliente',
+      'Al crear una licencia había que escribir la razón social del cliente a mano.',
+      'En el formulario de licencia, junto al RUC principal hay un botón "Consultar SRI": autollena la razón social y muestra dirección, régimen, obligado a contabilidad y estado del RUC. Primero busca en el directorio global de Facmit (gratis e instantáneo) y, si no está, consulta el catastro público del SRI (y guarda ese dato público en el directorio para que crezca la base). La reachability del SRI depende del servidor; si no responde, usa el directorio.'],
     ['ME-016', 'MEJORA', 'PORTAL', 'MEDIO', '', '1.27.0', 'APLICADO', '2026-11-21', 'Nuevos precios de los planes',
       'Los planes estaban en un rango bajo (Básico $10 / Profesional $20 / Completo $25) para el valor del producto.',
       'Nueva escala: Básico $20, Profesional $30, Completo $35 (sin IVA). Los módulos sueltos quedan igual y la regla de cobro coherente se mantiene (se cobra la forma más barata de cubrir lo elegido). Los precios configurados a mano en Ajustes mandan sobre estos valores.'],

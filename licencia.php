@@ -4,7 +4,31 @@ define('FX_PORTAL', true);
 require __DIR__ . '/lib/nucleo.php';
 require __DIR__ . '/lib/licencias.php';
 require __DIR__ . '/lib/nube.php';
+require_once __DIR__ . '/lib/directorio.php';
 $admin = exigir_admin();
+
+// Autollenado por RUC al registrar un cliente: primero el directorio global de Facmit (gratis), luego el catastro
+// público del SRI (y si el SRI responde, el dato se guarda en el directorio para que crezca la base).
+if (($_GET['ajax'] ?? '') === 'ruc') {
+  header('Content-Type: application/json; charset=utf-8');
+  $ruc = preg_replace('/\D/', '', (string)($_GET['ruc'] ?? ''));
+  $out = ['ok' => false];
+  if (strlen($ruc) === 13) {
+    $d = directorio_consultar($ruc);
+    if ($d && !empty($d['nombre'])) {
+      $out = ['ok' => true, 'fuente' => 'directorio', 'nombre' => $d['nombre'], 'direccion' => (string)($d['direccion'] ?? '')];
+    } else {
+      require_once __DIR__ . '/lib/sri_catastro.php';
+      $r = sri_catastro_ruc($ruc);
+      if ($r) {
+        directorio_guardar($ruc, $r['nombre'], $r['direccion'], 'sri');
+        $out = ['ok' => true, 'fuente' => 'sri', 'nombre' => $r['nombre'], 'direccion' => $r['direccion'], 'nombreComercial' => $r['nombreComercial'], 'estado' => $r['estado'], 'regimen' => $r['regimen'], 'obligadoContabilidad' => $r['obligadoContabilidad'], 'agenteRetencion' => $r['agenteRetencion'], 'contribuyenteEspecial' => $r['contribuyenteEspecial']];
+      }
+    }
+  }
+  echo json_encode($out);
+  exit;
+}
 
 $id = (int)($_GET['id'] ?? 0);
 $error = '';
@@ -77,8 +101,14 @@ $in = fn($k, $label, $extra = '') => '<label>' . $label . '<input name="' . $k .
   <form method="post" class="form">
     <?= campo_csrf() ?><input type="hidden" name="accion" value="guardar">
     <div class="g2">
-      <?= $in('cliente', 'Cliente (razón social)', 'required') ?>
-      <?= $in('ruc', 'RUC principal', 'required maxlength="13" class="mono"') ?>
+      <?= $in('cliente', 'Cliente (razón social)', 'id="f-cliente" required') ?>
+      <label>RUC principal
+        <span class="row" style="gap:6px;align-items:stretch">
+          <input name="ruc" id="f-ruc" value="<?= e($v['ruc'] ?? '') ?>" required maxlength="13" class="mono" style="flex:1">
+          <button type="button" class="btn btn-sm" id="btn-ruc-sri">Consultar SRI</button>
+        </span>
+        <small id="ruc-sri-msg" class="muted" style="display:block;margin-top:4px"></small>
+      </label>
       <label class="span2">RUC adicionales (otros perfiles permitidos, separados por coma)<input name="rucs" class="mono" value="<?= e($rucsTxt) ?>"></label>
       <?= $in('email', 'Email', 'type="email"') ?>
       <?= $in('telefono', 'Teléfono / WhatsApp') ?>
@@ -236,4 +266,35 @@ $in = fn($k, $label, $extra = '') => '<label>' . $label . '<input name="' . $k .
 </section>
 </div>
 <?php endif; ?>
+<script>
+(function () {
+  var b = document.getElementById('btn-ruc-sri');
+  if (!b) return;
+  b.addEventListener('click', async function () {
+    var ruc = (document.getElementById('f-ruc').value || '').replace(/\D/g, '');
+    var msg = document.getElementById('ruc-sri-msg');
+    if (ruc.length !== 13) { msg.textContent = 'Escribe un RUC de 13 dígitos.'; return; }
+    b.disabled = true; msg.textContent = 'Consultando…';
+    try {
+      var r = await fetch('licencia.php?ajax=ruc&ruc=' + ruc, { headers: { 'Accept': 'application/json' } });
+      var d = await r.json();
+      if (d && d.ok) {
+        var c = document.getElementById('f-cliente'); if (c && d.nombre) c.value = d.nombre;
+        var x = [];
+        if (d.direccion) x.push('Dirección: ' + d.direccion);
+        if (d.regimen) x.push('Régimen: ' + d.regimen);
+        if (typeof d.obligadoContabilidad !== 'undefined') x.push('Obligado a contabilidad: ' + (d.obligadoContabilidad ? 'SÍ' : 'NO'));
+        if (d.estado) x.push('RUC ' + String(d.estado).toLowerCase());
+        msg.textContent = '✓ ' + (d.fuente === 'sri' ? 'Datos del SRI' : 'Directorio Facmit') + (x.length ? '. ' + x.join(' · ') : '. Razón social autollenada.');
+      } else {
+        msg.textContent = 'No encontré ese RUC en el SRI ni en el directorio. Escribe la razón social a mano.';
+      }
+    } catch (e) {
+      msg.textContent = 'No se pudo consultar (' + (e && e.message ? e.message : 'sin conexión') + '). Escribe los datos a mano.';
+    } finally {
+      b.disabled = false;
+    }
+  });
+})();
+</script>
 <?php pie_html();
