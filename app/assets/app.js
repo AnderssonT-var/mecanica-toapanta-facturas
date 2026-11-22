@@ -357,3 +357,27 @@ document.addEventListener('click', (ev) => {
   const cerrar = ev.target.closest('[data-cerrar-dialogo]');
   if (cerrar) { const d = cerrar.closest('dialog'); if (d) d.close(); }
 });
+
+
+// Antifallos al escribir (data-filtro): "numeros" = solo digitos (telefono); "ident" = digitos, o alfanumerico en
+// mayusculas si el tipo es PASAPORTE; "texto" = quita emojis, comillas tipograficas y simbolos que el SRI rechaza en
+// el RIDE (mismo criterio que emi_limpiar del servidor). El correo se valida con type=email y en el servidor.
+(function () {
+  if (window.__fxGuardas) return; window.__fxGuardas = true;
+  var TIPO = { '“': '"', '”': '"', '„': '"', '‟': '"', '″': '"', '‘': "'", '’': "'", '‚': "'", '‛': "'", '′': "'", '‹': "'", '›': "'", '‐': '-', '‑': '-', '‒': '-', '–': '-', '—': '-', '―': '-', '−': '-', '…': '...', '•': '-', '€': 'EUR', '™': 'TM', ' ': ' ', '­': '', 'Ł': 'L', 'ł': 'l', 'Đ': 'D', 'đ': 'd', 'Œ': 'OE', 'œ': 'oe' };
+  var NO_VALIDO = /[^ -~¡-¬®-ÿ]/gu;
+  function esEspacio(code) { return code === 0x09 || code === 0x0A || code === 0x0B || code === 0x0C || code === 0x0D || code === 0x85 || code === 0xA0 || code === 0x1680 || (code >= 0x2000 && code <= 0x200A) || code === 0x2028 || code === 0x2029 || code === 0x202F || code === 0x205F || code === 0x3000; }
+  function caracterSri(ch) { if (TIPO[ch] !== undefined) return TIPO[ch]; if (esEspacio(ch.charCodeAt(0))) return ' '; return ch.normalize('NFD').replace(NO_VALIDO, ''); }
+  function sriSafe(s) { return String(s).normalize('NFC').replace(NO_VALIDO, caracterSri); }
+  function tipoDe(el) { var f = el.form || el.closest('form') || document; var t = f.querySelector('#cli-tipo, [name=tipo]'); if (!t) return ''; return t.value || ((t.querySelector && t.querySelector(':checked')) || {}).value || ''; }
+  function aplica(el) {
+    var v = el.value, n = v, modo = el.dataset.filtro;
+    if (modo === 'numeros') n = v.replace(/\D/g, '');
+    else if (modo === 'ident') n = tipoDe(el) === 'PASAPORTE' ? v.replace(/[^A-Za-z0-9]/g, '').toUpperCase() : v.replace(/\D/g, '');
+    else if (modo === 'texto') n = sriSafe(v);
+    else return;
+    if (n !== v) { var p = el.selectionStart == null ? n.length : el.selectionStart; var c = Math.max(0, p - (v.length - n.length)); el.value = n; try { el.setSelectionRange(c, c); } catch (e) { /* algunos inputs no lo permiten */ } }
+  }
+  document.addEventListener('input', function (e) { var el = e.target; if (el && el.tagName === 'INPUT' && el.dataset && el.dataset.filtro) aplica(el); }, true);
+  document.addEventListener('change', function (e) { var t = e.target; if (t && (t.id === 'cli-tipo' || t.name === 'tipo')) { var f = t.form || (t.closest && t.closest('form')) || document; var id = f.querySelector('[data-filtro=ident]'); if (id) aplica(id); } }, true);
+})();

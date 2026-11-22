@@ -22,11 +22,11 @@ echo web_aviso_dia($ctx, true);
           <button type="button" class="btn btn-fantasma cli-manual" id="cli-manual">Escribir los datos del cliente a mano</button>
           <div class="rejilla" id="cli-datos" hidden>
             <label>Tipo<select id="cli-tipo"><option value="CEDULA">Cédula</option><option value="RUC">RUC</option><option value="PASAPORTE">Pasaporte / exterior</option></select></label>
-            <label>Identificación<input id="cli-id" class="mono" inputmode="numeric" maxlength="20"></label>
-            <label class="ancho">Apellidos y nombres / razón social<input id="cli-nombre" maxlength="300"></label>
-            <label class="ancho">Dirección<input id="cli-direccion" maxlength="300"></label>
-            <label>Correo para enviar la factura<input id="cli-email" type="email" maxlength="160"></label>
-            <label>Teléfono<input id="cli-telefono" maxlength="40" inputmode="tel"></label>
+            <label>Identificación<input id="cli-id" class="mono" inputmode="numeric" maxlength="20" data-filtro="ident"></label>
+            <label class="ancho">Apellidos y nombres / razón social<input id="cli-nombre" maxlength="300" data-filtro="texto"></label>
+            <label class="ancho">Dirección<input id="cli-direccion" maxlength="300" data-filtro="texto"></label>
+            <label>Correo para enviar la factura<input id="cli-email" type="email" maxlength="160" inputmode="email"></label>
+            <label>Teléfono<input id="cli-telefono" maxlength="40" inputmode="tel" data-filtro="numeros"></label>
           </div>
         </div>
         <div id="cli-cf" class="nota" hidden>Factura a <b>CONSUMIDOR FINAL</b> (9999999999999). Solo para ventas de hasta $50.</div>

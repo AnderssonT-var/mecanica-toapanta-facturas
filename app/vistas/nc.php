@@ -25,13 +25,13 @@ if (!$conDevolucion && $hayDevuelto) throw new WebError('Esta factura ya tiene d
       <?php if (!$hayDevuelto): ?><label class="seg"><input type="radio" name="tipo" value="ANULACION"<?= $conDevolucion ? '' : ' checked' ?>> Anular toda la factura</label><?php endif; ?>
     </div>
     <div class="tabla-items">
-      <div class="ti-cab"><span>Producto</span><span class="der">Vendido</span><span class="der">Ya devuelto</span><span class="der">Devolver</span></div>
+      <div class="ti-cab"><span>Producto</span><span class="der">Vendido</span><span class="der">Devuelto</span><span class="der">Devolver</span></div>
       <?php foreach ($saldos as $i => $l): ?>
         <div class="ti-fila"><span><b><?= e($l['descripcion']) ?></b><small class="mono"><?= e($l['codigo']) ?></small></span><span class="der"><?= e(web_cant($l['cantidad'])) ?></span><span class="der"><?= e(web_cant($l['devuelto'])) ?></span>
-          <span class="der"><?php if ($l['saldo'] > 0): ?><input name="cant[<?= (int)$i ?>]" type="number" min="0" max="<?= e((string)$l['saldo']) ?>" step="any" inputmode="decimal" placeholder="0" style="width:90px;text-align:right"><?php else: ?><span class="muted">—</span><?php endif; ?></span></div>
+          <span class="der"><?php if ($l['saldo'] > 0): ?><input name="cant[<?= (int)$i ?>]" type="number" min="0" max="<?= e((string)$l['saldo']) ?>" step="any" inputmode="decimal" placeholder="0" style="width:100%;max-width:90px;text-align:right"><?php else: ?><span class="muted">—</span><?php endif; ?></span></div>
       <?php endforeach; ?>
     </div>
-    <label class="ancho" style="display:block;margin-top:10px">Motivo<input name="motivo" required minlength="3" maxlength="200" placeholder="Producto fallado, cambio, error en la factura…"></label>
+    <label class="ancho" style="display:block;margin-top:10px">Motivo<input name="motivo" required minlength="3" maxlength="200" data-filtro="texto" placeholder="Producto fallado, cambio, error en la factura…"></label>
     <div class="fila"><button class="btn btn-primario" data-confirmar="¿Enviar la nota de crédito? Tu programa la emitirá y la enviará al SRI.">Emitir nota de crédito</button><a class="btn btn-fantasma" href="./?v=comprobante&id=<?= e(urlencode($f['id'])) ?>">Volver</a></div>
   </section>
   <section class="tarjeta col-angosta">

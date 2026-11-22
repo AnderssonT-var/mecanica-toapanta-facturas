@@ -266,7 +266,9 @@ a.doc:hover, a.fila-item:hover { background: var(--soft); }
   .tabbar a.on { color: var(--accent); }
   .tabbar a.destacado svg { background: var(--accent); color: var(--navy); border-radius: 12px; padding: 5px; width: 34px; height: 34px; margin-top: -6px; }
   .doc-der .badge { font-size: 10px; padding: 2px 7px; }
-  .ti-cab, .ti-fila { grid-template-columns: minmax(0, 1fr) 40px 70px 80px; font-size: 13px; }
+  .ti-cab, .ti-fila { grid-template-columns: minmax(0, 1fr) 50px 66px 74px; }
+  .ti-fila { font-size: 13px; }
+  .ti-cab { font-size: 10px; letter-spacing: .02em; white-space: nowrap; }
   .linea { grid-template-columns: 1fr 1fr; grid-template-areas: 'd d' 'c p' 'i v' 's s'; position: relative; padding-right: 40px; }
   .l-desc { grid-area: d; } .l-cant { grid-area: c; } .l-precio { grid-area: p; } .l-iva { grid-area: i; } .l-coniva, .l-coniva-vacio { grid-area: v; } .l-sub { grid-area: s; align-self: center; font-size: 16px; }
   .l-quitar { position: absolute; top: 8px; right: 6px; }

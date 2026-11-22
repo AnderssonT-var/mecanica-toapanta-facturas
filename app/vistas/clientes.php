@@ -15,11 +15,11 @@ if ($actual !== null && $puedeEditar): ?>
   <form method="post" action="./?v=clientes" class="form rejilla">
     <?= web_campo_csrf() ?><input type="hidden" name="id" value="<?= e($actual['id'] ?? '') ?>"><input type="hidden" name="volver" value="v=clientes&editar=<?= e($actual['id'] ?? 'nuevo') ?>">
     <label>Tipo<select name="tipo"><?php foreach (['CEDULA' => 'Cédula', 'RUC' => 'RUC', 'PASAPORTE' => 'Pasaporte / exterior'] as $k => $t) echo '<option value="' . $k . '"' . (($actual['tipo'] ?? '') === $k ? ' selected' : '') . '>' . $t . '</option>'; ?></select></label>
-    <label>Identificación<input name="identificacion" class="mono" required maxlength="20" value="<?= e($actual['identificacion'] ?? '') ?>" inputmode="numeric"></label>
-    <label class="ancho">Apellidos y nombres / razón social<input name="nombre" required maxlength="300" value="<?= e($actual['nombre'] ?? '') ?>"></label>
-    <label class="ancho">Dirección<input name="direccion" maxlength="300" value="<?= e($actual['direccion'] ?? '') ?>"></label>
-    <label>Teléfono<input name="telefono" maxlength="40" value="<?= e($actual['telefono'] ?? '') ?>" inputmode="tel"></label>
-    <label>Correo<input name="email" type="email" maxlength="160" value="<?= e($actual['email'] ?? '') ?>"></label>
+    <label>Identificación<input name="identificacion" class="mono" required maxlength="20" value="<?= e($actual['identificacion'] ?? '') ?>" inputmode="numeric" data-filtro="ident"></label>
+    <label class="ancho">Apellidos y nombres / razón social<input name="nombre" required maxlength="300" value="<?= e($actual['nombre'] ?? '') ?>" data-filtro="texto"></label>
+    <label class="ancho">Dirección<input name="direccion" maxlength="300" value="<?= e($actual['direccion'] ?? '') ?>" data-filtro="texto"></label>
+    <label>Teléfono<input name="telefono" maxlength="40" value="<?= e($actual['telefono'] ?? '') ?>" inputmode="tel" data-filtro="numeros"></label>
+    <label>Correo<input name="email" type="email" maxlength="160" value="<?= e($actual['email'] ?? '') ?>" inputmode="email"></label>
     <div class="fila ancho"><button class="btn btn-primario">Guardar</button><?php if (isset($actual['id'])): ?><button class="btn btn-peligro" name="accion" value="eliminar" data-confirmar="¿Eliminar este cliente? Sus comprobantes no se borran.">Eliminar</button><?php endif; ?></div>
   </form>
 </section>

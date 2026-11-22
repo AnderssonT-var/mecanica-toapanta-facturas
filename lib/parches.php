@@ -14,6 +14,9 @@ const PAR_AREAS = ['SRI' => 'SRI y comprobantes', 'NUMERACION' => 'Numeración',
 // Historial: lo que ya se aplicó y lo que viene en esta versión. Cada despliegue agrega solo los códigos nuevos.
 function par_semilla(): array {
   return [
+    ['ME-018', 'MEJORA', 'APP', 'MEDIO', '', '1.29.0', 'APLICADO', '2026-11-21', 'App del celular: columnas de la nota de crédito más claras y antifallos al escribir',
+      'En la nota de crédito desde el celular las columnas "Vendido / Ya devuelto / Devolver" se encimaban y no se entendían, y en los campos se podían escribir letras en el RUC/teléfono o símbolos que el SRI rechaza en el RIDE.',
+      'Se arreglaron las columnas de la nota de crédito (cabecera más compacta, "Devuelto", el campo ocupa su columna). Antifallos al escribir: identificación y teléfono solo aceptan números (la identificación permite letras solo si el tipo es Pasaporte), el correo se valida como correo (@), y nombre, dirección, motivo y descripción filtran emojis, comillas tipográficas y símbolos que el SRI no acepta (mismo criterio que emi_limpiar). También se limpian en el servidor al guardar.'],
     ['ME-017', 'MEJORA', 'PORTAL', 'MEDIO', '', '1.28.0', 'APLICADO', '2026-11-21', 'Autollenar la razón social por RUC al registrar un cliente',
       'Al crear una licencia había que escribir la razón social del cliente a mano.',
       'En el formulario de licencia, junto al RUC principal hay un botón "Consultar SRI": autollena la razón social y muestra dirección, régimen, obligado a contabilidad y estado del RUC. Primero busca en el directorio global de Facmit (gratis e instantáneo) y, si no está, consulta el catastro público del SRI (y guarda ese dato público en el directorio para que crezca la base). La reachability del SRI depende del servidor; si no responde, usa el directorio.'],

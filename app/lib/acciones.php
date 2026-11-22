@@ -21,8 +21,10 @@ function web_cliente_guardar(array $ctx, array $in): array {
   if ($tipo === 'CEDULA' && !validar_cedula($ident)) throw new WebError('La cédula no es válida.');
   if ($tipo === 'RUC' && !validar_ruc($ident)) throw new WebError('El RUC no es válido.');
   if ($tipo === 'PASAPORTE' && (strlen($ident) < 3 || strlen($ident) > 20)) throw new WebError('La identificación del exterior debe tener entre 3 y 20 caracteres.');
-  $nombre = mb_strtoupper(web_txt_in($in, 'nombre'));
-  if ($nombre === '') throw new WebError('Falta el nombre.');
+  $nombre = web_txt_in($in, 'nombre');
+  if (function_exists('emi_limpiar')) $nombre = emi_limpiar($nombre); // quita caracteres que el SRI rechaza en el RIDE
+  $nombre = mb_strtoupper(trim($nombre));
+  if ($nombre === '') throw new WebError('Escribe el nombre con letras (sin solo emojis o símbolos).');
   $email = web_txt_in($in, 'email', 160);
   if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) throw new WebError('El correo no es válido.');
   if (!$previo) {
@@ -31,7 +33,7 @@ function web_cliente_guardar(array $ctx, array $in): array {
   }
   return web_guardar($ctx, 'clientes', [
     'id' => $previo['id'] ?? null, 'tipo' => $tipo, 'identificacion' => $ident, 'nombre' => $nombre,
-    'direccion' => web_txt_in($in, 'direccion'), 'telefono' => web_txt_in($in, 'telefono', 40), 'email' => $email, 'deleted' => 0,
+    'direccion' => function_exists('emi_limpiar') ? emi_limpiar(web_txt_in($in, 'direccion')) : web_txt_in($in, 'direccion'), 'telefono' => preg_replace('/\D/', '', web_txt_in($in, 'telefono', 40)), 'email' => $email, 'deleted' => 0,
   ]);
 }
 

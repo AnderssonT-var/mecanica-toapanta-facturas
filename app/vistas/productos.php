@@ -18,7 +18,7 @@ if ($actual !== null && $puedeEditar): ?>
     <?= web_campo_csrf() ?><input type="hidden" name="id" value="<?= e($actual['id'] ?? '') ?>"><input type="hidden" name="volver" value="v=productos&editar=<?= e($actual['id'] ?? 'nuevo') ?>">
     <label>Código<input name="codigo" class="mono" required maxlength="25" value="<?= e($actual['codigo'] ?? '') ?>"></label>
     <label>Código auxiliar<input name="codigo_aux" class="mono" maxlength="25" value="<?= e($actual['codigo_aux'] ?? '') ?>"></label>
-    <label class="ancho">Descripción<input name="descripcion" required maxlength="300" value="<?= e($actual['descripcion'] ?? '') ?>"></label>
+    <label class="ancho">Descripción<input name="descripcion" required maxlength="300" value="<?= e($actual['descripcion'] ?? '') ?>" data-filtro="texto"></label>
     <label>Precio sin IVA<input name="precio" type="number" min="0" step="0.000001" required value="<?= e((string)($actual['precio'] ?? '')) ?>" inputmode="decimal"></label>
     <label>IVA<select name="tarifa"><?php foreach ($tarifas as $k => $t) echo '<option value="' . e((string)$k) . '" data-pct="' . e((string)($t['pct'] ?? 0)) . '"' . ((string)($actual['tarifa'] ?? '4') === (string)$k ? ' selected' : '') . '>' . e($t['label']) . '</option>'; ?></select></label>
     <label class="ancho">Precio final con IVA (opcional)<input id="pvp" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Precio de venta al público"><small class="muted" id="pvp-nota">Escribe el precio de venta al público y se calcula el precio sin IVA.</small></label>
