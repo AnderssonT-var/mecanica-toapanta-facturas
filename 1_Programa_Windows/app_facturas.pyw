@@ -36,19 +36,22 @@ except Exception:  # sin pystray el programa funciona igual, pero se minimiza en
 
 APP = "Monitor de Facturas"
 SUBTITULO = "Mecánica Toapanta"
-VELOCIDADES = [("Normal", 1.0), ("Lenta", 1.5), ("Muy lenta", 2.0), ("Extremadamente lenta", 3.0)]
+VELOCIDADES = [("Muy rápida", 0.5), ("Rápida", 0.75), ("Normal", 1.0), ("Lenta", 1.5), ("Muy lenta", 2.0), ("Extremadamente lenta", 3.0)]
 VERDE, ROJO, GRIS, AMBAR = "#1f9d55", "#c53030", "#718096", "#b7791f"
 # tiempos del envío por WhatsApp (segundos): sección, clave, etiqueta, ayuda, recomendado, mínimo, máximo
 TIEMPOS = [
-    ("escritorio", "espera_abrir_app", "Abrir WhatsApp", "si WhatsApp estaba cerrado", 90, 10, 600),
-    ("escritorio", "espera_abrir_chat", "Abrir el chat", "tras buscar el número", 12, 2, 120),
-    ("escritorio", "espera_adjunto", "Adjuntar el PDF", "vista previa del documento", 10, 2, 120),
-    ("escritorio", "espera_pegar_texto", "Pegar el mensaje", "antes de Enviar", 3, 1, 60),
-    ("escritorio", "espera_envio", "Después de enviar", "para que el mensaje salga", 10, 2, 120),
+    ("escritorio", "espera_abrir_app", "Abrir WhatsApp", "si WhatsApp estaba cerrado", 90, 5, 600),
+    ("escritorio", "espera_abrir_chat", "Abrir el chat", "tras buscar el número", 12, 0.5, 120),
+    ("escritorio", "espera_adjunto", "Adjuntar el PDF", "vista previa del documento", 10, 0.5, 120),
+    ("escritorio", "espera_pegar_texto", "Pegar el mensaje", "antes de Enviar", 3, 0.2, 60),
+    ("escritorio", "espera_envio", "Después de enviar", "para que el mensaje salga", 10, 0, 120),
     ("escritorio", "esperar_inactividad", "PC sin usar", "sin tocar teclado ni mouse", 4, 0, 60),
-    ("general", "intervalo_segundos", "Revisar la carpeta cada", "busca facturas nuevas", 5, 1, 300),
-    ("general", "espera_archivo_listo", "PDF terminado", "que termine de guardarse", 3, 1, 60),
+    ("general", "intervalo_segundos", "Revisar la carpeta cada", "busca facturas nuevas", 5, 0.5, 300),
+    ("general", "espera_archivo_listo", "PDF terminado", "que termine de guardarse", 3, 0.3, 60),
 ]
+# preajuste para una PC rápida con buen internet (probado como lo mínimo razonable)
+TIEMPOS_RAPIDOS = {"espera_abrir_app": 30, "espera_abrir_chat": 2.5, "espera_adjunto": 2.5, "espera_pegar_texto": 0.5,
+                   "espera_envio": 1.5, "esperar_inactividad": 1.5, "intervalo_segundos": 1, "espera_archivo_listo": 0.7}
 POR_FACTURA = ("espera_abrir_chat", "espera_adjunto", "espera_pegar_texto", "espera_envio")
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_NOMBRE = "MonitorFacturasToapanta"
@@ -399,7 +402,7 @@ class App(PestanaMovil, PestanaPantalla):
             self.vars_tiempo[(sec, clave)] = var
             fila_t = ttk.Frame(t)
             fila_t.grid(row=r, column=1, columnspan=2, sticky="w", pady=3)
-            ttk.Spinbox(fila_t, from_=minimo, to=maximo, increment=1, textvariable=var, width=6).pack(side="left")
+            ttk.Spinbox(fila_t, from_=minimo, to=maximo, increment=0.5, textvariable=var, width=6).pack(side="left")
             ttk.Label(fila_t, text=f"seg  ·  {ayuda}", style="Suave.TLabel").pack(side="left", padx=(8, 0))
             var.trace_add("write", lambda *a: self._total_envio())
             r += 1
@@ -408,6 +411,7 @@ class App(PestanaMovil, PestanaPantalla):
         self.lbl_total_envio = ttk.Label(fila_t, text="", style="Suave.TLabel")
         self.lbl_total_envio.pack(side="left")
         ttk.Button(fila_t, text="Valores recomendados", command=self._tiempos_recomendados).pack(side="right")
+        ttk.Button(fila_t, text="PC rápida", command=self._tiempos_rapidos).pack(side="right", padx=6)
         r += 1
 
         titulo("Esta computadora")
@@ -536,10 +540,15 @@ class App(PestanaMovil, PestanaPantalla):
             factor = dict(VELOCIDADES).get(self.var_velocidad.get(), 1.0)
             total = sum(float(self.vars_tiempo[("escritorio", k)].get().replace(",", ".") or 0) for k in POR_FACTURA)
             self.lbl_total_envio.configure(
-                text=f"Cada factura tarda unos {round(total * factor + 3)} segundos en enviarse"
+                text=f"Cada factura tarda unos {round(total * factor + 1)} segundos en enviarse"
                      + (f" (con la velocidad «{self.var_velocidad.get()}»)." if factor != 1 else "."))
         except (ValueError, AttributeError, tk.TclError):
             pass
+
+    def _tiempos_rapidos(self):
+        for sec, clave, *_ in TIEMPOS:
+            self.vars_tiempo[(sec, clave)].set(str(TIEMPOS_RAPIDOS[clave]))
+        self.var_velocidad.set("Normal")
 
     def _tiempos_recomendados(self):
         for sec, clave, _e, _a, recomendado, _mn, _mx in TIEMPOS:

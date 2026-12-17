@@ -210,7 +210,7 @@ def archivo_estable(ruta: Path, espera: float = 1.5) -> bool:
     """True cuando el PDF terminó de copiarse/guardarse (tamaño fijo y se puede abrir)."""
     try:
         t1 = ruta.stat().st_size
-        time.sleep(espera)
+        time.sleep(max(0.2, espera))
         t2 = ruta.stat().st_size
         if t1 != t2 or t2 == 0:
             return False
@@ -318,7 +318,8 @@ class EnviadorWhatsAppEscritorio:
     """
 
     CF_UNICODETEXT, CF_HDROP = 13, 15
-    VK_CONTROL, VK_MENU, VK_RETURN, VK_V = 0x11, 0x12, 0x0D, 0x56
+    VK_CONTROL, VK_MENU, VK_RETURN, VK_V, VK_ESCAPE = 0x11, 0x12, 0x0D, 0x56, 0x1B
+    acepta_texto_tardio = True     # el mensaje puede armarse mientras se adjunta el PDF (la subida va en paralelo)
     NAVEGADORES = ("chrome", "msedge", "firefox", "opera", "brave", "iexplore")
 
     def __init__(self, cfg: configparser.ConfigParser):
@@ -407,11 +408,14 @@ class EnviadorWhatsAppEscritorio:
         for _ in range(4):
             if self.u32.IsIconic(hwnd):
                 self.u32.ShowWindow(hwnd, 9)  # SW_RESTORE
-            self._tecla(self.VK_MENU)        # truco: Windows permite cambiar el foco tras pulsar Alt
-            self.u32.SetForegroundWindow(hwnd)
-            time.sleep(0.8)
             if self.u32.GetForegroundWindow() == hwnd:
                 return
+            self._tecla(self.VK_MENU)        # truco: Windows permite cambiar el foco tras pulsar Alt
+            self.u32.SetForegroundWindow(hwnd)
+            for _ in range(16):              # listo apenas WhatsApp queda al frente (máx. 0,8 s)
+                if self.u32.GetForegroundWindow() == hwnd:
+                    return
+                time.sleep(0.05)
         raise ErrorEnvio("No se pudo poner WhatsApp al frente.")
 
     def _asegurar_app(self):
@@ -437,10 +441,10 @@ class EnviadorWhatsAppEscritorio:
     def _tecla(self, *teclas) -> None:
         for vk in teclas:
             self.u32.keybd_event(vk, 0, 0, 0)
-            time.sleep(0.05)
+            time.sleep(0.03)
         for vk in reversed(teclas):
             self.u32.keybd_event(vk, 0, 2, 0)  # KEYEVENTF_KEYUP
-            time.sleep(0.05)
+            time.sleep(0.03)
 
     def _portapapeles(self, formato: int, datos: bytes) -> None:
         for _ in range(20):
@@ -479,7 +483,9 @@ class EnviadorWhatsAppEscritorio:
 
     # --- envío ------------------------------------------------------------------
 
-    def enviar(self, telefono: str, texto: str, ruta: Path | None = None, **_) -> None:
+    def enviar(self, telefono: str, texto, ruta: Path | None = None, **_) -> None:
+        """texto puede ser el mensaje o una función que lo devuelve (cuando la factura todavía
+        se está subiendo al portal: así la subida y el adjuntar el PDF van al mismo tiempo)."""
         hwnd = self._asegurar_app()
         self._esperar_que_no_usen_la_pc()
 
@@ -489,11 +495,22 @@ class EnviadorWhatsAppEscritorio:
         hwnd = self._ventana() or hwnd
         self._foco(hwnd)
 
+        adjunto = False
         if self.adjuntar and ruta is not None:
             self._portapapeles(self.CF_HDROP, datos_dropfiles(ruta))
             self._tecla(self.VK_CONTROL, self.VK_V)       # adjunta el PDF
-            time.sleep(self.esp_adjunto)                  # vista previa del documento
+            adjunto = True
+            inicio = time.time()
+            if callable(texto):
+                try:
+                    texto = texto()                       # espera la subida mientras carga la vista previa
+                except Exception:
+                    self._tecla(self.VK_ESCAPE)            # no quedó enviado: se cierra la vista previa
+                    raise
+            time.sleep(max(0.0, self.esp_adjunto - (time.time() - inicio)))
             self._foco(hwnd)
+        if callable(texto):
+            texto = texto()
 
         self._portapapeles(self.CF_UNICODETEXT, (texto + "\0").encode("utf-16-le"))
         self._tecla(self.VK_CONTROL, self.VK_V)           # texto (comentario del PDF)
@@ -710,18 +727,37 @@ class Monitor:
         if time.time() < info.get("proximo", 0):
             return  # esperando para reintentar
 
+        subida = None
         try:
-            if not info.get("link"):
-                log.info("Subiendo %s (cliente %s)…", ruta.name, telefono)
-                info["link"] = subir_factura(self.cfg, ruta, telefono)
-                self.estado[clave] = info
-                guardar_estado(self.estado)
-                log.info("Factura en el portal: %s", info["link"])
-
             ahora = datetime.now()
-            texto = armar_mensaje(self.cfg, info["link"], ahora)
-            with ENVIO_LOCK:
-                self.enviador.enviar(telefono, texto, ruta=ruta, saludo=saludo_segun_hora(ahora), link=info["link"])
+            if not info.get("link") and getattr(self.enviador, "acepta_texto_tardio", False):
+                # Más rápido: la factura se sube al portal mientras se abre el chat y se adjunta el PDF
+                log.info("Subiendo %s (cliente %s) mientras se prepara WhatsApp…", ruta.name, telefono)
+                subida = {"hilo": None}
+
+                def subir():
+                    try:
+                        subida["link"] = subir_factura(self.cfg, ruta, telefono)
+                    except Exception as e:  # noqa: BLE001
+                        subida["error"] = e
+                subida["hilo"] = threading.Thread(target=subir, daemon=True)
+                subida["hilo"].start()
+
+                def texto_cuando_suba():
+                    self._esperar_subida(subida, info, clave, 120)
+                    return armar_mensaje(self.cfg, info["link"], ahora)
+                with ENVIO_LOCK:
+                    self.enviador.enviar(telefono, texto_cuando_suba, ruta=ruta, saludo=saludo_segun_hora(ahora))
+            else:
+                if not info.get("link"):
+                    log.info("Subiendo %s (cliente %s)…", ruta.name, telefono)
+                    info["link"] = subir_factura(self.cfg, ruta, telefono)
+                    self.estado[clave] = info
+                    guardar_estado(self.estado)
+                    log.info("Factura en el portal: %s", info["link"])
+                texto = armar_mensaje(self.cfg, info["link"], ahora)
+                with ENVIO_LOCK:
+                    self.enviador.enviar(telefono, texto, ruta=ruta, saludo=saludo_segun_hora(ahora), link=info["link"])
 
             destino = mover_sin_pisar(ruta, self.enviadas)
             registrar_historial(telefono, destino.name, info["link"], "ENVIADA")
@@ -733,6 +769,11 @@ class Monitor:
             self.al_evento("enviada", telefono, ruta.name, info["link"])
 
         except (ErrorSubida, ErrorEnvio, requests.RequestException) as e:
+            if subida is not None and not info.get("link"):
+                try:                                     # que el reintento no vuelva a subirla
+                    self._esperar_subida(subida, info, clave, 30)
+                except Exception:  # noqa: BLE001
+                    pass
             info["intentos"] = info.get("intentos", 0) + 1
             if info["intentos"] >= self.max_intentos:
                 self.estado.pop(clave, None)
@@ -745,6 +786,18 @@ class Monitor:
             guardar_estado(self.estado)
             log.warning("Falló %s (intento %d/%d): %s. Reintento en %d min.",
                         ruta.name, info["intentos"], self.max_intentos, e, espera // 60)
+
+    def _esperar_subida(self, subida: dict, info: dict, clave: str, segundos: float) -> None:
+        subida["hilo"].join(segundos)
+        if "error" in subida:
+            raise subida["error"]
+        if "link" not in subida:
+            raise ErrorSubida("La subida al portal tardó demasiado.")
+        if not info.get("link"):
+            info["link"] = subida["link"]
+            self.estado[clave] = info
+            guardar_estado(self.estado)
+            log.info("Factura en el portal: %s", info["link"])
 
     def una_vuelta(self) -> None:
         try:
